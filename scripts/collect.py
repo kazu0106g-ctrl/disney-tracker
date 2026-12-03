@@ -600,8 +600,10 @@ def main():
     now_jst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     print(f"=== Disney Tracker v2  {now_jst.strftime('%Y-%m-%d %H:%M')} JST ===")
 
-    gc, svc = get_clients()
-    ss = open_spreadsheet_with_retry(gc, SPREADSHEET_ID)
+    # Scheduled runs can start hours late. Never write overnight zero-wait rows.
+    if not 9 <= now_jst.hour < 22:
+        print("収集対象時間外（09:00〜22:00 JST）のため、書き込みをスキップ。")
+        return
 
     all_ride_info: dict = {}
     summaries:     dict = {}
@@ -642,6 +644,14 @@ def main():
         except Exception as e:
             print(f"  ERROR: {e}")
 
+    if not summaries:
+        raise RuntimeError("両パークの待ち時間APIの取得に失敗しました。")
+    if not any(s["open_count"] > 0 for s in summaries.values()):
+        print("営業中の有効な待ち時間がないため、書き込みをスキップ。")
+        return
+
+    gc, svc = get_clients()
+    ss = open_spreadsheet_with_retry(gc, SPREADSHEET_ID)
     print("\n[Sheets] 書き込み中...")
     write_summary(ss, svc, now_jst, summaries)
     time.sleep(1)

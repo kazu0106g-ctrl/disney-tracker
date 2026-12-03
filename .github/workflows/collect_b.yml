@@ -1,11 +1,10 @@
-name: Disney Wait Time Collector (B) - :30
+name: Disney Wait Time Collector (B) - :42
 
-# 2系列分散: B 系列は毎時 :30 に実行。A 系列が :00 を担当。
-# GitHub Actions の cron スキップに対する冗長化。
+# A 系列から30分ずらし、毎時ちょうどの混雑を避ける。
 
 on:
   schedule:
-    - cron: "30 0-13 * * *"     # JST 9:30, 10:30, ..., 22:30
+    - cron: "42 0-12 * * *"    # JST 09:42〜21:42
   workflow_dispatch:
 
 jobs:
