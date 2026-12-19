@@ -652,6 +652,17 @@ def main():
 
     gc, svc = get_clients()
     ss = open_spreadsheet_with_retry(gc, SPREADSHEET_ID)
+    min_interval = int(os.environ.get("COLLECT_MIN_INTERVAL", "0"))
+    if min_interval:
+        try:
+            title = ss.worksheet(DASH_SHEET).acell("A1").value or ""
+            last = title.split("最終更新: ")[-1].removesuffix(" JST")
+            last_update = datetime.datetime.strptime(last, "%Y/%m/%d %H:%M").replace(tzinfo=now_jst.tzinfo)
+            if datetime.timedelta(0) <= now_jst - last_update < datetime.timedelta(minutes=min_interval):
+                print("直近の収集が完了済みのため、予備実行をスキップ。")
+                return
+        except (gspread.WorksheetNotFound, ValueError):
+            pass
     print("\n[Sheets] 書き込み中...")
     write_summary(ss, svc, now_jst, summaries)
     time.sleep(1)

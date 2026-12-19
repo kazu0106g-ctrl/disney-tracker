@@ -5,7 +5,12 @@ name: Disney Wait Time Collector (B) - :42
 on:
   schedule:
     - cron: "42 0-12 * * *"    # JST 09:42〜21:42
+    - cron: "57 0-12 * * *"    # backup
   workflow_dispatch:
+
+concurrency:
+  group: disney-collector
+  cancel-in-progress: false
 
 jobs:
   collect:
@@ -22,4 +27,5 @@ jobs:
         env:
           SPREADSHEET_ID:     ${{ secrets.SPREADSHEET_ID }}
           GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+          COLLECT_MIN_INTERVAL: "25"
         run: python scripts/collect.py
