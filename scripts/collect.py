@@ -71,7 +71,6 @@ CROWD_ESTIMATE = [
 ]
 
 DASH_SHEET     = "📊 ダッシュボード"
-SPREADSHEET_ID = os.environ["SPREADSHEET_ID"]
 
 
 # ══════════════════════════════════════════════════════
@@ -581,14 +580,20 @@ def open_spreadsheet_with_retry(gc, spreadsheet_id: str, attempts: int = 5):
     for attempt in range(1, attempts + 1):
         try:
             return gc.open_by_key(spreadsheet_id)
-        except gspread.exceptions.APIError as exc:
-            if not any(marker in str(exc) for marker in transient_markers) or attempt == attempts:
+        except (gspread.exceptions.APIError, requests.ConnectionError, requests.Timeout) as exc:
+            if isinstance(exc, requests.exceptions.SSLError):
+                raise
+            if isinstance(exc, gspread.exceptions.APIError) and not any(
+                marker in str(exc) for marker in transient_markers
+            ):
+                raise
+            if attempt == attempts:
                 raise
 
             wait_seconds = min(10 * attempt, 60)
             print(
                 f"  Google Sheets open retry in {wait_seconds}s "
-                f"({attempt}/{attempts}): {exc}"
+                f"({attempt}/{attempts}): {type(exc).__name__}"
             )
             time.sleep(wait_seconds)
 
@@ -651,7 +656,7 @@ def main():
         return
 
     gc, svc = get_clients()
-    ss = open_spreadsheet_with_retry(gc, SPREADSHEET_ID)
+    ss = open_spreadsheet_with_retry(gc, os.environ["SPREADSHEET_ID"])
     min_interval = int(os.environ.get("COLLECT_MIN_INTERVAL", "0"))
     if min_interval:
         try:
